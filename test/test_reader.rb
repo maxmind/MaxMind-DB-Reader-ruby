@@ -396,6 +396,50 @@ class ReaderTest < Minitest::Test
     )
   end
 
+  def test_short_nondatabase
+    [
+      '', "\xAB\xCD".b, "\xAB\xCD\xEFMaxMind.co".b,
+      "\xAB\xCD\xEFMaxMind.co".b.force_encoding(Encoding::UTF_8)
+    ].each do |buf|
+      e = assert_raises(MaxMind::DB::InvalidDatabaseError, buf.inspect) do
+        MaxMind::DB.new(buf, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+      end
+      assert_equal(
+        'Metadata section not found. Is this a valid MaxMind DB file?',
+        e.message,
+      )
+    end
+  end
+
+  def test_metadata_uses_the_last_marker
+    marker = "\xAB\xCD\xEFMaxMind.com".b
+    buf = marker + MMDBUtil.make_metadata_map(24) +
+          marker + MMDBUtil.make_metadata_map(28)
+
+    reader = MaxMind::DB.new(buf, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+
+    assert_equal(28, reader.metadata.record_size)
+  end
+
+  def test_metadata_search_limit
+    # The search covers the last 131,072 bytes of the database.
+    marker = "\xAB\xCD\xEFMaxMind.com".b
+    metadata = marker + MMDBUtil.make_metadata_map(24)
+    padding = "\x00".b * (131_072 - metadata.bytesize)
+
+    # The marker starts at the first byte of the search.
+    buf = ("\x00".b * 100) + metadata + padding
+    reader = MaxMind::DB.new(buf, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+
+    assert_equal(24, reader.metadata.record_size)
+
+    # The marker starts one byte before the search.
+    buf = ("\x00".b * 100) + metadata + padding + "\x00".b
+    assert_raises(MaxMind::DB::InvalidDatabaseError) do
+      MaxMind::DB.new(buf, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+    end
+  end
+
   def test_too_many_constructor_args
     e = assert_raises ArgumentError do
       MaxMind::DB.new('README.md', {}, 'blah')

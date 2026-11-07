@@ -107,6 +107,19 @@ class FileReaderTest < Minitest::Test
     refute_includes(@reader.inspect, 'window')
   end
 
+  def test_short_preads
+    fh = @reader.instance_variable_get(:@fh)
+    fh.define_singleton_method(:pread) do |size, offset|
+      super([size, 1_000].min, offset)
+    end
+
+    # A read larger than a window, a window read, and a window near the end.
+    assert_equal(@data.byteslice(0, 5_000), @reader.read(0, 5_000))
+    assert_equal(@data.byteslice(6_000, 3_000), @reader.read(6_000, 3_000))
+    assert_equal(@data.byteslice(9_500, 500), @reader.read(9_500, 500))
+    assert_raises(MaxMind::DB::InvalidDatabaseError) { @reader.read(9_500, 501) }
+  end
+
   def test_read_requires_the_full_range
     assert_raises(MaxMind::DB::InvalidDatabaseError) { @reader.read(9_998, 3) }
     assert_raises(MaxMind::DB::InvalidDatabaseError) { @reader.read(5_000, 5_001) }

@@ -139,8 +139,21 @@ module MaxMind
 
       # File#pread raises EOFError for an offset at or past the end of the
       # file, and the Windows fallback returns nil. Return nil for both.
+      #
+      # A pread can return fewer bytes than asked for, for example on a FUSE
+      # or network file system. Read again until there are +size+ bytes or the
+      # read reaches the end of the file.
       def pread(size, offset)
-        @fh.pread(size, offset)
+        buf = @fh.pread(size, offset)
+        return nil if buf.nil?
+
+        while buf.bytesize < size && offset + buf.bytesize < @size
+          more = @fh.pread(size - buf.bytesize, offset + buf.bytesize)
+          break if more.nil? || more.empty?
+
+          buf << more
+        end
+        buf
       rescue EOFError
         nil
       end
