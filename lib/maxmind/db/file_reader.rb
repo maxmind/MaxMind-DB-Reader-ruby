@@ -37,8 +37,8 @@ module MaxMind
       WINDOW_SIZE = 4096
       private_constant :WINDOW_SIZE
 
-      JRUBY = RUBY_ENGINE == 'jruby'
-      private_constant :JRUBY
+      CRUBY = RUBY_ENGINE == 'ruby'
+      private_constant :CRUBY
 
       def initialize(filename)
         @fh = PReadFile.new(filename, 'rb')
@@ -99,8 +99,9 @@ module MaxMind
 
         # The caller can keep the String, so it must not share the window's
         # buffer. CRuby shares it only for a slice that ends at the window
-        # end. JRuby shares it for every slice.
-        return buf unless JRUBY || offset + size == window[1]
+        # end. Other Rubies can share it for any slice, as JRuby does, so they
+        # copy every slice.
+        return buf if CRUBY && offset + size != window[1]
 
         String.new(buf, capacity: size)
       end
