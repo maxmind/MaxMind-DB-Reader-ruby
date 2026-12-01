@@ -133,7 +133,7 @@ module MaxMind
         @ipv4_start = nil
         # Find @ipv4_start up front. If we don't, we either have a race to
         # get/set it or have to synchronize access.
-        start_node(0)
+        start_node(@io, 0)
       rescue StandardError => e
         @io.close
         raise e
@@ -188,10 +188,12 @@ module MaxMind
               "Error looking up #{ip}. You attempted to look up an IPv6 address in an IPv4-only database."
       end
 
-      pointer, depth = find_address_in_tree(ip, ip_version)
+      # A FileReader keeps windows of the file, so each lookup uses its own.
+      io = @io.for_lookup
+      pointer, depth = find_address_in_tree(io, ip, ip_version)
       return nil, depth if pointer == 0
 
-      [resolve_data_pointer(pointer), depth]
+      [resolve_data_pointer(io, pointer), depth]
     end
 
     private
@@ -202,17 +204,17 @@ module MaxMind
     }.freeze
     private_constant :IP_VERSION_TO_BIT_COUNT
 
-    def find_address_in_tree(ip_address, ip_version)
+    def find_address_in_tree(io, ip_address, ip_version)
       ip = ip_address.to_i
 
       bit_count = IP_VERSION_TO_BIT_COUNT[ip_version]
-      node = start_node(bit_count)
+      node = start_node(io, bit_count)
 
       node_count = @node_count
 
       depth = 0
       while depth < bit_count && node < node_count
-        node = read_node(node, ip[bit_count - 1 - depth])
+        node = read_node(io, node, ip[bit_count - 1 - depth])
         depth += 1
       end
 
@@ -223,7 +225,7 @@ module MaxMind
       raise InvalidDatabaseError, 'Invalid node in search tree'
     end
 
-    def start_node(length)
+    def start_node(io, length)
       return 0 if @ip_version != 6 || length == 128
 
       return @ipv4_start if @ipv4_start
@@ -232,7 +234,7 @@ module MaxMind
       96.times do
         break if node >= @metadata.node_count
 
-        node = read_node(node, 0)
+        node = read_node(io, node, 0)
       end
 
       @ipv4_start = node
@@ -240,38 +242,38 @@ module MaxMind
 
     # Read a record from the indicated node. Index indicates whether it's the
     # left (0) or right (1) record.
-    def read_node(node_number, index)
+    def read_node(io, node_number, index)
       base_offset = node_number * @node_byte_size
 
       if @record_size == 24
         offset = index == 0 ? base_offset : base_offset + 3
-        buf = @io.read(offset, 3)
+        buf = io.read(offset, 3)
         node_bytes = "\x00".b << buf
         return node_bytes.unpack1('N')
       end
 
       if @record_size == 28
         if index == 0
-          buf = @io.read(base_offset, 4)
+          buf = io.read(base_offset, 4)
           n = buf.unpack1('N')
           last24 = n >> 8
           first4 = (n & 0xf0) << 20
           return first4 | last24
         end
-        buf = @io.read(base_offset + 3, 4)
+        buf = io.read(base_offset + 3, 4)
         return buf.unpack1('N') & 0x0fffffff
       end
 
       if @record_size == 32
         offset = index == 0 ? base_offset : base_offset + 4
-        node_bytes = @io.read(offset, 4)
+        node_bytes = io.read(offset, 4)
         return node_bytes.unpack1('N')
       end
 
       raise InvalidDatabaseError, "Unsupported record size: #{@record_size}"
     end
 
-    def resolve_data_pointer(pointer)
+    def resolve_data_pointer(io, pointer)
       offset_in_file = pointer - @node_count + @search_tree_size
 
       if offset_in_file >= @size
@@ -279,7 +281,7 @@ module MaxMind
               'The MaxMind DB file\'s search tree is corrupt'
       end
 
-      data, = @decoder.decode(offset_in_file)
+      data, = @decoder.decode(offset_in_file, io)
       data
     end
 

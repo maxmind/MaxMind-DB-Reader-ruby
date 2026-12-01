@@ -224,26 +224,30 @@ module MaxMind
       #
       # +offset+ is the location of the data structure to decode.
       #
+      # +io+ is the reader to decode from. The default is the reader given to
+      # +new+.
+      #
       # Returns an array where the first element is the decoded value and the
       # second is the offset after decoding it.
       #
       # Throws an exception if there is an error.
-      def decode(offset)
+      def decode(offset, io = @io)
         # Each call decodes with its own copy of the decoder. The copy holds the
         # offset and the remaining budgets, so the helpers return only the
         # value, and this decoder never changes. That keeps it safe for
         # concurrent reads.
-        dup.decode_root(offset)
+        dup.decode_root(offset, io)
       end
 
       protected
 
-      def decode_root(offset)
+      def decode_root(offset, io)
         # Bound the work per decode so a crafted database cannot exhaust CPU or
         # memory. The root value is charged here. Containers charge their
         # children. The depth limit catches a pointer cycle on MRI. JRuby can
         # exhaust the stack before the limit is reached and raises a Java
         # StackOverflowError, so catch that too and report the same error.
+        @io = io
         @offset = offset
         @values_left = @max_values - 1
         @depth = 0

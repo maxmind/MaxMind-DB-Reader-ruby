@@ -24,6 +24,11 @@ module MaxMind
         "#<#{self.class.name}:0x#{self.class.object_id.to_s(16)}, @size=#{@size.inspect}>"
       end
 
+      # The buffer does not change, so all lookups can share this reader.
+      def for_lookup
+        self
+      end
+
       def close; end
 
       # Return the byte at +offset+ as an Integer without allocating a String.

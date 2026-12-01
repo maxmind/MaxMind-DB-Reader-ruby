@@ -84,16 +84,37 @@ class FileReaderTest < Minitest::Test
     refute_includes(ObjectSpace.dump(buf), '"shared":true')
   end
 
-  def test_concurrent_reads_match_file
+  def test_for_lookup_has_its_own_windows
+    preads = 0
+    fh = @reader.instance_variable_get(:@fh)
+    fh.define_singleton_method(:pread) do |*args|
+      preads += 1
+      super(*args)
+    end
+
+    @reader.read(0, 1)
+    first = @reader.for_lookup
+    second = @reader.for_lookup
+
+    # Neither copies the window at 0, and a window that one fills is not in
+    # the other.
+    assert_equal(@data.byteslice(0, 1), first.read(0, 1))
+    assert_equal(2, preads)
+    assert_equal(@data.byteslice(0, 1), second.read(0, 1))
+    assert_equal(3, preads)
+  end
+
+  def test_concurrent_lookup_readers_match_file
     threads = Array.new(8) do |i|
       # rubocop:disable ThreadSafety/NewThread
       Thread.new do
         # rubocop:enable ThreadSafety/NewThread
+        reader = @reader.for_lookup
         rng = Random.new(i)
         Array.new(2_000) do
           size = rng.rand(1..100)
           offset = rng.rand(0..(@data.bytesize - size))
-          @reader.read(offset, size) == @data.byteslice(offset, size)
+          reader.read(offset, size) == @data.byteslice(offset, size)
         end
       end
     end

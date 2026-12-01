@@ -621,8 +621,10 @@ class ReaderTest < Minitest::Test
 
       assert_equal(reader.metadata.record_size, test[:record_size])
 
-      assert_equal(test[:left],  reader.send(:read_node, 0, 0))
-      assert_equal(test[:right], reader.send(:read_node, 0, 1))
+      io = reader.instance_variable_get(:@io)
+
+      assert_equal(test[:left],  reader.send(:read_node, io, 0, 0))
+      assert_equal(test[:right], reader.send(:read_node, io, 0, 1))
       assert_equal(test[:left],  test[:check_left])
       assert_equal(test[:right], test[:check_right])
     end
