@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
-require 'maxmind/db/errors'
+require 'maxmind/db/reader_helpers'
 
 module MaxMind
   class DB
     # @!visibility private
     class FileReader
+      include ReaderHelpers
+
       if ::File.method_defined?(:pread)
         PReadFile = ::File
       else
@@ -48,12 +50,6 @@ module MaxMind
       end
 
       attr_reader :size
-
-      # Override to not show the windows in inspect to avoid showing them in
-      # irb.
-      def inspect
-        "#<#{self.class.name}:0x#{object_id.to_s(16)}, @size=#{@size.inspect}>"
-      end
 
       # Return a reader for one lookup. It shares the file but has its own
       # windows, so threads do not share windows and need no lock.
@@ -160,10 +156,6 @@ module MaxMind
         buf
       rescue EOFError
         nil
-      end
-
-      def raise_bad_data
-        raise InvalidDatabaseError, 'The MaxMind DB file contains bad data'
       end
     end
   end
