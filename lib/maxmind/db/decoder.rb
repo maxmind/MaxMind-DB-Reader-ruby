@@ -81,145 +81,6 @@ module MaxMind
                      end
       private_constant :STACK_ERRORS
 
-      private
-
-      # The limit checks are inlined at each call site so containers and
-      # pointers do not add a helper call. Only the raise is factored out.
-      def raise_depth_exceeded
-        raise InvalidDatabaseError,
-              'The MaxMind DB file\'s data section exceeds the maximum depth'
-      end
-
-      def raise_values_exceeded
-        raise InvalidDatabaseError,
-              'The MaxMind DB file\'s data section exceeds the maximum number of values'
-      end
-
-      # Each string, bytes, and variable-length integer decoder charges its size
-      # against the payload budget inline, before the bytes are read, so an
-      # oversized declared length is rejected before it is copied. Ruby integers
-      # are arbitrary precision, so the subtraction cannot overflow.
-      def raise_bytes_exceeded
-        raise InvalidDatabaseError,
-              'The MaxMind DB file\'s data section exceeds the maximum number of bytes'
-      end
-
-      def decode_array(size, offset)
-        raise_values_exceeded if (@values_left -= size) < 0
-        raise_depth_exceeded if (@depth += 1) > @max_depth
-        @offset = offset
-        array = []
-        i = 0
-        while i < size
-          array << decode_value
-          i += 1
-        end
-        @depth -= 1
-        array
-      end
-
-      def decode_bytes(size, offset)
-        raise_bytes_exceeded if (@bytes_left -= size) < 0
-        @offset = offset + size
-        @io.read(offset, size)
-      end
-
-      def decode_double(size, offset)
-        verify_size(8, size)
-        @offset = offset + 8
-        @io.read(offset, 8).unpack1('G')
-      end
-
-      def decode_float(size, offset)
-        verify_size(4, size)
-        @offset = offset + 4
-        @io.read(offset, 4).unpack1('g')
-      end
-
-      def verify_size(expected, actual)
-        return if expected == actual
-
-        raise_invalid_size
-      end
-
-      def raise_invalid_size
-        raise InvalidDatabaseError,
-              'The MaxMind DB file\'s data section contains bad data (unknown data type or corrupt data)'
-      end
-
-      def decode_int32(size, offset)
-        decode_int('l>', 4, size, offset)
-      end
-
-      def decode_uint16(size, offset)
-        decode_int('n', 2, size, offset)
-      end
-
-      def decode_uint32(size, offset)
-        decode_int('N', 4, size, offset)
-      end
-
-      def decode_uint64(size, offset)
-        decode_int('Q>', 8, size, offset)
-      end
-
-      def decode_int(type_code, type_size, size, offset)
-        raise_invalid_size if size > type_size
-        @offset = offset + size
-        return 0 if size == 0
-
-        raise_bytes_exceeded if (@bytes_left -= size) < 0
-        buf = @io.read(offset, size)
-        buf = buf.rjust(type_size, "\x00") if size != type_size
-        buf.unpack1(type_code)
-      end
-
-      def decode_uint128(size, offset)
-        raise_invalid_size if size > 16
-        @offset = offset + size
-        return 0 if size == 0
-
-        raise_bytes_exceeded if (@bytes_left -= size) < 0
-        buf = @io.read(offset, size)
-
-        return buf.rjust(8, "\x00").unpack1('Q>') if size <= 8
-
-        a_bytes = buf[0...-8].rjust(8, "\x00")
-        b_bytes = buf[-8...buf.length]
-        a = a_bytes.unpack1('Q>')
-        b = b_bytes.unpack1('Q>')
-        a <<= 64
-        a | b
-      end
-
-      def decode_map(size, offset)
-        # A map entry decodes a key and a value, so it costs two values.
-        raise_values_exceeded if (@values_left -= size * 2) < 0
-        raise_depth_exceeded if (@depth += 1) > @max_depth
-        @offset = offset
-        container = {}
-        i = 0
-        while i < size
-          key = decode_value
-          container[key] = decode_value
-          i += 1
-        end
-        @depth -= 1
-        container
-      end
-
-      def decode_utf8_string(size, offset)
-        raise_bytes_exceeded if (@bytes_left -= size) < 0
-        @offset = offset + size
-        buf = @io.read(offset, size)
-        buf.force_encoding(Encoding::UTF_8)
-        # We could check it's valid UTF-8 with `valid_encoding?', but for
-        # performance I do not.
-        buf
-      end
-
-      public
-
       # Decode a section of the data section starting at +offset+.
       #
       # +offset+ is the location of the data structure to decode.
@@ -372,6 +233,141 @@ module MaxMind
           raise InvalidDatabaseError,
                 "The MaxMind DB file's data section contains bad data (unknown data type #{type_num})"
         end
+      end
+
+      def decode_array(size, offset)
+        raise_values_exceeded if (@values_left -= size) < 0
+        raise_depth_exceeded if (@depth += 1) > @max_depth
+        @offset = offset
+        array = []
+        i = 0
+        while i < size
+          array << decode_value
+          i += 1
+        end
+        @depth -= 1
+        array
+      end
+
+      def decode_bytes(size, offset)
+        raise_bytes_exceeded if (@bytes_left -= size) < 0
+        @offset = offset + size
+        @io.read(offset, size)
+      end
+
+      def decode_double(size, offset)
+        verify_size(8, size)
+        @offset = offset + 8
+        @io.read(offset, 8).unpack1('G')
+      end
+
+      def decode_float(size, offset)
+        verify_size(4, size)
+        @offset = offset + 4
+        @io.read(offset, 4).unpack1('g')
+      end
+
+      def decode_int32(size, offset)
+        decode_int('l>', 4, size, offset)
+      end
+
+      def decode_uint16(size, offset)
+        decode_int('n', 2, size, offset)
+      end
+
+      def decode_uint32(size, offset)
+        decode_int('N', 4, size, offset)
+      end
+
+      def decode_uint64(size, offset)
+        decode_int('Q>', 8, size, offset)
+      end
+
+      def decode_int(type_code, type_size, size, offset)
+        raise_invalid_size if size > type_size
+        @offset = offset + size
+        return 0 if size == 0
+
+        raise_bytes_exceeded if (@bytes_left -= size) < 0
+        buf = @io.read(offset, size)
+        buf = buf.rjust(type_size, "\x00") if size != type_size
+        buf.unpack1(type_code)
+      end
+
+      def decode_uint128(size, offset)
+        raise_invalid_size if size > 16
+        @offset = offset + size
+        return 0 if size == 0
+
+        raise_bytes_exceeded if (@bytes_left -= size) < 0
+        buf = @io.read(offset, size)
+
+        return buf.rjust(8, "\x00").unpack1('Q>') if size <= 8
+
+        a_bytes = buf[0...-8].rjust(8, "\x00")
+        b_bytes = buf[-8...buf.length]
+        a = a_bytes.unpack1('Q>')
+        b = b_bytes.unpack1('Q>')
+        a <<= 64
+        a | b
+      end
+
+      def decode_map(size, offset)
+        # A map entry decodes a key and a value, so it costs two values.
+        raise_values_exceeded if (@values_left -= size * 2) < 0
+        raise_depth_exceeded if (@depth += 1) > @max_depth
+        @offset = offset
+        container = {}
+        i = 0
+        while i < size
+          key = decode_value
+          container[key] = decode_value
+          i += 1
+        end
+        @depth -= 1
+        container
+      end
+
+      def decode_utf8_string(size, offset)
+        raise_bytes_exceeded if (@bytes_left -= size) < 0
+        @offset = offset + size
+        buf = @io.read(offset, size)
+        buf.force_encoding(Encoding::UTF_8)
+        # We could check it's valid UTF-8 with `valid_encoding?', but for
+        # performance I do not.
+        buf
+      end
+
+      # The limit checks are inlined at each call site so containers and
+      # pointers do not add a helper call. Only the raise is factored out.
+      def raise_depth_exceeded
+        raise InvalidDatabaseError,
+              'The MaxMind DB file\'s data section exceeds the maximum depth'
+      end
+
+      def raise_values_exceeded
+        raise InvalidDatabaseError,
+              'The MaxMind DB file\'s data section exceeds the maximum number of values'
+      end
+
+      # Each string, bytes, and variable-length integer decoder charges its size
+      # against the payload budget inline, before the bytes are read, so an
+      # oversized declared length is rejected before it is copied. Ruby integers
+      # are arbitrary precision, so the subtraction cannot overflow.
+      def raise_bytes_exceeded
+        raise InvalidDatabaseError,
+              'The MaxMind DB file\'s data section exceeds the maximum number of bytes'
+      end
+
+      def verify_size(expected, actual)
+        return if expected == actual
+
+        raise_invalid_size
+      end
+
+      def raise_invalid_size
+        raise InvalidDatabaseError,
+              'The MaxMind DB file\'s data section contains bad data (unknown data type or corrupt data)'
       end
     end
   end
