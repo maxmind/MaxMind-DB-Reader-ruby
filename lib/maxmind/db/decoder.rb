@@ -329,6 +329,11 @@ module MaxMind
       def decode_data(ctrl_byte, type_num, offset)
         if type_num == 0
           type_num = @io.getbyte(offset) + 7
+          if type_num < 8
+            raise InvalidDatabaseError,
+                  "Something went horribly wrong in the decoder. An extended type resolved to a type number < 8 (#{type_num})"
+          end
+
           offset += 1
         end
 

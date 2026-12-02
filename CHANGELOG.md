@@ -6,6 +6,8 @@
 * A read at or past the end of the database file in `MODE_FILE` or
   `MODE_AUTO` now raises `InvalidDatabaseError`. Before, it raised
   `EOFError` if the Ruby provided `File#pread`.
+* An extended type byte of 0 in the data section now raises
+  `InvalidDatabaseError`. Before, it decoded as a map.
 
 ## 1.5.0 (2026-09-10)
 
