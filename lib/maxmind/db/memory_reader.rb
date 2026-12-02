@@ -8,7 +8,13 @@ module MaxMind
     class MemoryReader
       def initialize(filename, options = {})
         if options[:is_buffer]
-          @buf = filename
+          # Reads use byte offsets and must return binary Strings. Keep a
+          # binary buffer itself, so the reader sees changes the caller makes.
+          @buf = if filename.encoding == Encoding::BINARY
+                   filename
+                 else
+                   filename.b
+                 end
           @size = @buf.length
           return
         end

@@ -308,10 +308,8 @@ module MaxMind
       tail_start = @size - metadata_max_size
 
       # Read the tail once and search it from the end, so the last marker wins.
-      # One read is much faster than a read at each offset. Search a binary
-      # copy, because String#rindex raises Encoding::CompatibilityError for a
-      # caller's buffer that is not binary.
-      index = @io.read(tail_start, metadata_max_size).b.rindex(METADATA_START_MARKER)
+      # One read is much faster than a read at each offset.
+      index = @io.read(tail_start, metadata_max_size).rindex(METADATA_START_MARKER)
       unless index
         raise InvalidDatabaseError,
               'Metadata section not found. Is this a valid MaxMind DB file?'

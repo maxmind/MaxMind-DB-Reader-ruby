@@ -8,6 +8,8 @@
   `EOFError` if the Ruby provided `File#pread`.
 * An extended type byte of 0 in the data section now raises
   `InvalidDatabaseError`. Before, it decoded as a map.
+* `MODE_PARAM_IS_BUFFER` now accepts a buffer that is not binary. Before,
+  opening the database failed.
 
 ## 1.5.0 (2026-09-10)
 

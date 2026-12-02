@@ -411,6 +411,19 @@ class ReaderTest < Minitest::Test
     end
   end
 
+  def test_buffer_that_is_not_binary
+    binary = File.binread('test/data/test-data/GeoIP2-City-Test.mmdb')
+    expected = MaxMind::DB.new(binary, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+    reader = MaxMind::DB.new(
+      binary.dup.force_encoding(Encoding::UTF_8),
+      mode: MaxMind::DB::MODE_PARAM_IS_BUFFER,
+    )
+
+    assert_equal(expected.metadata.node_count, reader.metadata.node_count)
+    assert_equal(expected.get('81.2.69.160'), reader.get('81.2.69.160'))
+    refute_nil(reader.get('81.2.69.160'))
+  end
+
   def test_metadata_uses_the_last_marker
     marker = "\xAB\xCD\xEFMaxMind.com".b
     buf = marker + MMDBUtil.make_metadata_map(24) +
