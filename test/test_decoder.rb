@@ -255,6 +255,15 @@ class DecoderTest < Minitest::Test
     end
   end
 
+  def test_extended_type_below_eight_raises
+    # An extended type byte of 0 gives type 7, which is not an extended type.
+    io = MaxMind::DB::MemoryReader.new("\x00\x00".b, is_buffer: true)
+    error = assert_raises(MaxMind::DB::InvalidDatabaseError) do
+      MaxMind::DB::Decoder.new(io, 0).decode(0)
+    end
+    assert_match(/type number < 8/, error.message)
+  end
+
   def test_pointer_to_pointer_raises
     # The specification forbids a pointer from targeting another pointer.
     io = MaxMind::DB::MemoryReader.new("\x20\x02\x20\x02".b, is_buffer: true)

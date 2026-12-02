@@ -396,6 +396,63 @@ class ReaderTest < Minitest::Test
     )
   end
 
+  def test_short_nondatabase
+    [
+      '', "\xAB\xCD".b, "\xAB\xCD\xEFMaxMind.co".b,
+      "\xAB\xCD\xEFMaxMind.co".b.force_encoding(Encoding::UTF_8)
+    ].each do |buf|
+      e = assert_raises(MaxMind::DB::InvalidDatabaseError, buf.inspect) do
+        MaxMind::DB.new(buf, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+      end
+      assert_equal(
+        'Metadata section not found. Is this a valid MaxMind DB file?',
+        e.message,
+      )
+    end
+  end
+
+  def test_buffer_that_is_not_binary
+    binary = File.binread('test/data/test-data/GeoIP2-City-Test.mmdb')
+    expected = MaxMind::DB.new(binary, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+    reader = MaxMind::DB.new(
+      binary.dup.force_encoding(Encoding::UTF_8),
+      mode: MaxMind::DB::MODE_PARAM_IS_BUFFER,
+    )
+
+    assert_equal(expected.metadata.node_count, reader.metadata.node_count)
+    assert_equal(expected.get('81.2.69.160'), reader.get('81.2.69.160'))
+    refute_nil(reader.get('81.2.69.160'))
+  end
+
+  def test_metadata_uses_the_last_marker
+    marker = "\xAB\xCD\xEFMaxMind.com".b
+    buf = marker + MMDBUtil.make_metadata_map(24) +
+          marker + MMDBUtil.make_metadata_map(28)
+
+    reader = MaxMind::DB.new(buf, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+
+    assert_equal(28, reader.metadata.record_size)
+  end
+
+  def test_metadata_search_limit
+    # The search covers the last 131,072 bytes of the database.
+    marker = "\xAB\xCD\xEFMaxMind.com".b
+    metadata = marker + MMDBUtil.make_metadata_map(24)
+    padding = "\x00".b * (131_072 - metadata.bytesize)
+
+    # The marker starts at the first byte of the search.
+    buf = ("\x00".b * 100) + metadata + padding
+    reader = MaxMind::DB.new(buf, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+
+    assert_equal(24, reader.metadata.record_size)
+
+    # The marker starts one byte before the search.
+    buf = ("\x00".b * 100) + metadata + padding + "\x00".b
+    assert_raises(MaxMind::DB::InvalidDatabaseError) do
+      MaxMind::DB.new(buf, mode: MaxMind::DB::MODE_PARAM_IS_BUFFER)
+    end
+  end
+
   def test_too_many_constructor_args
     e = assert_raises ArgumentError do
       MaxMind::DB.new('README.md', {}, 'blah')
@@ -577,8 +634,10 @@ class ReaderTest < Minitest::Test
 
       assert_equal(reader.metadata.record_size, test[:record_size])
 
-      assert_equal(test[:left],  reader.send(:read_node, 0, 0))
-      assert_equal(test[:right], reader.send(:read_node, 0, 1))
+      io = reader.instance_variable_get(:@io)
+
+      assert_equal(test[:left],  reader.send(:read_node, io, 0, 0))
+      assert_equal(test[:right], reader.send(:read_node, io, 0, 1))
       assert_equal(test[:left],  test[:check_left])
       assert_equal(test[:right], test[:check_right])
     end

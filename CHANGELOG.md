@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1
+
+* Lookups are faster, especially in `MODE_FILE` and the default `MODE_AUTO`.
+* A read at or past the end of the database file in `MODE_FILE` or
+  `MODE_AUTO` now raises `InvalidDatabaseError`. Before, it raised
+  `EOFError` if the Ruby provided `File#pread`.
+* An extended type byte of 0 in the data section now raises
+  `InvalidDatabaseError`. Before, it decoded as a map.
+* `MODE_PARAM_IS_BUFFER` now accepts a buffer that is not binary. Before,
+  opening the database failed.
+
 ## 1.5.0 (2026-09-10)
 
 * Fixed two denial-of-service issues in the decoder. A crafted database could

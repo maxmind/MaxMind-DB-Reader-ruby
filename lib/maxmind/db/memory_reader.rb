@@ -1,14 +1,22 @@
 # frozen_string_literal: true
 
-require 'maxmind/db/errors'
+require 'maxmind/db/reader_helpers'
 
 module MaxMind
   class DB
     # @!visibility private
     class MemoryReader
+      include ReaderHelpers
+
       def initialize(filename, options = {})
         if options[:is_buffer]
-          @buf = filename
+          # Reads use byte offsets and must return binary Strings. Keep a
+          # binary buffer itself, so the reader sees changes the caller makes.
+          @buf = if filename.encoding == Encoding::BINARY
+                   filename
+                 else
+                   filename.b
+                 end
           @size = @buf.length
           return
         end
@@ -19,9 +27,9 @@ module MaxMind
 
       attr_reader :size
 
-      # Override to not show @buf in inspect to avoid showing it in irb.
-      def inspect
-        "#<#{self.class.name}:0x#{self.class.object_id.to_s(16)}, @size=#{@size.inspect}>"
+      # MemoryReader keeps no state for a lookup, so all lookups can share it.
+      def for_lookup
+        self
       end
 
       def close; end
@@ -37,12 +45,6 @@ module MaxMind
         raise_bad_data if offset + size > @buf.length
 
         @buf.byteslice(offset, size)
-      end
-
-      private
-
-      def raise_bad_data
-        raise InvalidDatabaseError, 'The MaxMind DB file contains bad data'
       end
     end
   end
