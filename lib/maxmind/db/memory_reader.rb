@@ -30,7 +30,7 @@ module MaxMind
         "#<#{self.class.name}:0x#{self.class.object_id.to_s(16)}, @size=#{@size.inspect}>"
       end
 
-      # The buffer does not change, so all lookups can share this reader.
+      # MemoryReader keeps no state for a lookup, so all lookups can share it.
       def for_lookup
         self
       end
