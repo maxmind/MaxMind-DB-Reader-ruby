@@ -2,6 +2,7 @@
 lockfile = true
 
 [tools]
+ruby = "latest"
 lychee = "latest"
 
 [tasks.check-links]

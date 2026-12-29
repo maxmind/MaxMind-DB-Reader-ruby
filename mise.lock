@@ -27,3 +27,48 @@ url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.23.0/ly
 [tools.lychee."platforms.windows-x64"]
 checksum = "sha256:0fda7ff0a60c0250939fc25361c2d4e6e7853c31c996733fdd5a1dd760bcb824"
 url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.23.0/lychee-x86_64-windows.exe"
+
+[[tools.ruby]]
+version = "4.1.0"
+backend = "core:ruby"
+
+[tools.ruby.options]
+compile = "false"
+precompiled_url = "jdx/ruby"
+ruby_build_repo = "https://github.com/rbenv/ruby-build.git"
+ruby_install = "false"
+
+[tools.ruby."platforms.linux-arm64"]
+checksum = "sha256:a9235c3c478e1f557dbf8727243082886019c1e8cd7b9cd0d4daa7e2a548f7c7"
+url = "https://github.com/jdx/ruby/releases/download/4.1.0-2/ruby-4.1.0.arm64_linux.tar.gz"
+provenance = "github-attestations"
+
+[tools.ruby."platforms.linux-arm64-musl"]
+checksum = "sha256:26d71377347b7d8c608b562684ebdcd052737586da1b0891c4766ec65a6be2d3"
+url = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz"
+
+[tools.ruby."platforms.linux-x64"]
+checksum = "sha256:bba408ec5f668e4a50d9819c558374a4dd6bd6939ce33cd82e2de23b9d6b38a7"
+url = "https://github.com/jdx/ruby/releases/download/4.1.0-2/ruby-4.1.0.x86_64_linux.tar.gz"
+provenance = "github-attestations"
+
+[tools.ruby."platforms.linux-x64-musl"]
+checksum = "sha256:26d71377347b7d8c608b562684ebdcd052737586da1b0891c4766ec65a6be2d3"
+url = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz"
+
+[tools.ruby."platforms.macos-arm64"]
+checksum = "sha256:b9e75322cf7853876ecf0ad237da725ade2b2fb99cc913be3b2857be2044786f"
+url = "https://github.com/jdx/ruby/releases/download/4.1.0-2/ruby-4.1.0.macos.tar.gz"
+provenance = "github-attestations"
+
+[tools.ruby."platforms.macos-x64"]
+checksum = "sha256:26d71377347b7d8c608b562684ebdcd052737586da1b0891c4766ec65a6be2d3"
+url = "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz"
+
+[[tools.ruby]]
+version = "4.1.0"
+backend = "core:ruby"
+
+[tools.ruby."platforms.windows-x64"]
+checksum = "sha256:dca0bfe073ac61a40d53db6a4ef00b6b452149bbd915e87b3e5f842cd43d6953"
+url = "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-4.1.0-1/rubyinstaller-4.1.0-1-x64.7z"
