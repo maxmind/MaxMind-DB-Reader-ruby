@@ -1,7 +1,9 @@
 # Changelog
 
-## 1.5.1
+## 1.6.0
 
+* Ruby 3.3+ is now required. If you're using Ruby 3.2, please use version
+  1.5.0 of this gem.
 * Lookups are faster, especially in `MODE_FILE` and the default `MODE_AUTO`.
 * A read at or past the end of the database file in `MODE_FILE` or
   `MODE_AUTO` now raises `InvalidDatabaseError`. Before, it raised

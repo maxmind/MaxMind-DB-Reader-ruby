@@ -35,7 +35,7 @@ For more information see the
 
 ## Requirements
 
-This code requires Ruby version 3.2 or higher.
+This code requires Ruby version 3.3 or higher.
 
 ## Contributing
 
